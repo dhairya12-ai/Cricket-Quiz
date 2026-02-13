@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cricket Quiz Challenge</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #16a34a, #065f46); /* Green gradient for a field look */
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+        .quiz-container {
+            width: 100%;
+            max-width: 640px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+        }
+        .option-btn {
+            transition: transform 0.1s, background-color 0.2s, box-shadow 0.2s;
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .correct {
+            background-color: #10b981 !important; /* Emerald 500 */
+            color: white !important;
+            border-color: #059669 !important;
+        }
+        .incorrect {
+            background-color: #ef4444 !important; /* Red 500 */
+            color: white !important;
+            border-color: #dc2626 !important;
+        }
+        .player-card {
+            transition: all 0.3s;
+        }
+        .active-player {
+            border-color: #f59e0b !important; /* Amber 500 */
+            transform: scale(1.03);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .loader {
+            border-top-color: #3498db;
+            -webkit-animation: spin 1s linear infinite;
+            animation: spin 1s linear infinite;
+        }
+        @-webkit-keyframes spin {
+            0% { -webkit-transform: rotate(0deg); }
+            100% { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="quiz-container bg-white p-6 md:p-8 rounded-xl">
+    <h1 class="text-3xl font-extrabold text-gray-800 text-center mb-6">🏏 Cricket Quiz Challenge 🏏</h1>
+
+    <!-- Initial Setup Screen -->
+    <div id="setup-screen" class="space-y-6">
+        <p class="text-gray-600 text-center">Enter your names to start the head-to-head match over three rounds!</p>
+
+        <div class="space-y-4">
+            <div class="flex flex-col">
+                <label for="player1-name" class="text-sm font-medium text-gray-700 mb-1">Player 1 Name</label>
+                <input type="text" id="player1-name" value="The Batsman" class="p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 transition duration-150">
+            </div>
+            <div class="flex flex-col">
+                <label for="player2-name" class="text-sm font-medium text-gray-700 mb-1">Player 2 Name</label>
+                <input type="text" id="player2-name" value="The Bowler" class="p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 transition duration-150">
+            </div>
+        </div>
+
+        <button onclick="startSetup()" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-3 rounded-lg shadow-md transition duration-200">
+            Next: Choose Difficulty
+        </button>
+    </div>
+
+    <!-- Difficulty Selection Screen -->
+    <div id="difficulty-screen" class="hidden space-y-6">
+        <h2 class="text-2xl font-bold text-gray-700 text-center">Select Starting Difficulty</h2>
+        <p class="text-gray-600 text-center">We will play three rounds: Easy, Medium, and Hard.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button onclick="startRound('Easy')" class="p-4 rounded-xl text-white font-bold bg-green-500 hover:bg-green-600 transition shadow-lg">Easy (Warm-Up)</button>
+            <button onclick="startRound('Medium')" class="p-4 rounded-xl text-white font-bold bg-blue-500 hover:bg-blue-600 transition shadow-lg">Medium (ODI Level)</button>
+            <button onclick="startRound('Hard')" class="p-4 rounded-xl text-white font-bold bg-red-500 hover:bg-red-600 transition shadow-lg">Hard (Test Match)</button>
+        </div>
+        <p class="text-sm text-gray-500 text-center mt-4">Note: Selecting a difficulty starts the entire game sequence.</p>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="hidden flex flex-col items-center justify-center p-12 space-y-4">
+        <div class="loader ease-linear rounded-full border-8 border-t-8 border-gray-200 h-16 w-16"></div>
+        <p id="loading-text" class="text-xl font-semibold text-gray-700 text-center">Generating Easy Round Questions...</p>
+        <p class="text-sm text-gray-500 text-center">This may take a moment. </p>
+    </div>
+
+    <!-- Quiz Game Screen -->
+    <div id="quiz-screen" class="hidden space-y-6">
+        <!-- Scoreboard -->
+        <div id="scoreboard" class="flex justify-between gap-4 mb-4">
+            <!-- Player 1 Score Card -->
+            <div id="player-card-0" class="player-card flex-1 bg-green-50 border-4 border-gray-200 rounded-lg p-3 text-center">
+                <p id="player-name-0" class="text-lg font-semibold text-gray-700"></p>
+                <p class="text-3xl font-extrabold text-green-700"><span id="player-score-0">0</span></p>
+            </div>
+            <!-- Player 2 Score Card -->
+            <div id="player-card-1" class="player-card flex-1 bg-green-50 border-4 border-gray-200 rounded-lg p-3 text-center">
+                <p id="player-name-1" class="text-lg font-semibold text-gray-700"></p>
+                <p class="text-3xl font-extrabold text-green-700"><span id="player-score-1">0</span></p>
+            </div>
+        </div>
+
+        <!-- Round/Question Info -->
+        <p id="round-indicator" class="text-xl font-bold text-center text-blue-700 mb-2"></p>
+        <p id="turn-indicator" class="text-lg font-bold text-center text-yellow-700 mb-4 animate-pulse"></p>
+
+
+        <div class="p-5 bg-gray-100 rounded-xl border border-gray-200 shadow-inner">
+            <p id="question-number" class="text-sm font-semibold text-gray-500 mb-2">Question 1/5</p>
+            <p id="question-text" class="text-xl font-bold text-gray-800">Loading question...</p>
+        </div>
+
+        <!-- Options Area -->
+        <div id="options-container" class="grid grid-cols-1 gap-3">
+            <!-- Buttons will be injected here -->
+        </div>
+
+        <button id="next-button" onclick="loadNextQuestion()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg shadow-md transition duration-200 hidden" disabled>
+            Next Delivery (Switch Turn)
+        </button>
+    </div>
+
+    <!-- Results Modal -->
+    <div id="results-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50" onclick="hideModal()">
+        <div class="bg-white p-8 rounded-xl shadow-2xl space-y-6 max-w-sm w-full transform transition-all duration-300 scale-100" onclick="event.stopPropagation()">
+            <h2 id="modal-title" class="text-3xl font-extrabold text-center text-green-700"></h2>
+            <p id="modal-message" class="text-center text-gray-600"></p>
+            <div id="final-scores" class="text-center space-y-2">
+                <!-- Final scores summary -->
+            </div>
+            <button onclick="window.location.reload()" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-3 rounded-lg shadow-md transition duration-200">
+                Play Again
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- GEMINI API CONFIG ---
+    // NOTE: The Canvas environment provides the API key dynamically if it is left as an empty string.
+    const apiKey = "";
+    const model = 'gemini-2.5-flash-preview-09-2025';
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+    const MAX_RETRIES = 5;
+
+    // JSON Schema for structured output from the LLM
+    const responseSchema = {
+        type: "ARRAY",
+        description: "An array of quiz questions.",
+        items: {
+            type: "OBJECT",
+            properties: {
+                "q": { "type": "STRING", description: "The quiz question text." },
+                "a": {
+                    "type": "ARRAY",
+                    "description": "An array containing exactly four answer options.",
+                    "items": { "type": "STRING" }
+                },
+                "c": { "type": "STRING", description: "The single correct answer text, matching one item in the 'a' array." }
+            },
+            required: ["q", "a", "c"]
+        }
+    };
+
+    // --- GAME STATE ---
+    const ROUNDS = ['Easy', 'Medium', 'Hard'];
+    const QUESTIONS_PER_ROUND = 5;
+
+    let gameState = {
+        playerNames: ["The Batsman", "The Bowler"],
+        scores: [0, 0],
+        currentPlayerIndex: 0,
+        currentRoundIndex: 0,
+        currentQuestionIndex: 0,
+        questions: [], // Current round's questions
+        allRoundsQuestions: {}, // Storage for all generated questions
+        gameStarted: false,
+    };
+
+    // --- DOM ELEMENTS ---
+    const elements = {
+        setupScreen: document.getElementById('setup-screen'),
+        difficultyScreen: document.getElementById('difficulty-screen'),
+        loadingScreen: document.getElementById('loading-screen'),
+        loadingText: document.getElementById('loading-text'),
+        quizScreen: document.getElementById('quiz-screen'),
+        player1NameInput: document.getElementById('player1-name'),
+        player2NameInput: document.getElementById('player2-name'),
+        scoreboard: document.getElementById('scoreboard'),
+        roundIndicator: document.getElementById('round-indicator'),
+        turnIndicator: document.getElementById('turn-indicator'),
+        questionNumber: document.getElementById('question-number'),
+        questionText: document.getElementById('question-text'),
+        optionsContainer: document.getElementById('options-container'),
+        nextButton: document.getElementById('next-button'),
+        resultsModal: document.getElementById('results-modal'),
+        modalTitle: document.getElementById('modal-title'),
+        modalMessage: document.getElementById('modal-message'),
+        finalScores: document.getElementById('final-scores'),
+    };
+
+    // --- UTILITY FUNCTIONS ---
+
+    /**
+     * Shuffles an array in place (Fisher-Yates algorithm).
+     */
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    /**
+     * Displays a screen and hides all others.
+     * @param {HTMLElement} screen The screen to display.
+     */
+    function showScreen(screen) {
+        [elements.setupScreen, elements.difficultyScreen, elements.loadingScreen, elements.quizScreen, elements.resultsModal].forEach(s => {
+            if (s === elements.resultsModal) {
+                s.classList.add('hidden');
+            } else if (s === screen) {
+                s.classList.remove('hidden');
+            } else {
+                s.classList.add('hidden');
+            }
+        });
+    }
+
+    // --- API CALL LOGIC ---
+
+    /**
+     * Fetches a batch of questions from the Gemini API.
+     * @param {string} difficulty 'Easy', 'Medium', or 'Hard'.
+     * @param {number} retryCount Current retry attempt.
+     */
+    async function fetchQuestions(difficulty, retryCount = 0) {
+        elements.loadingText.textContent = `Generating ${difficulty} Round Questions...`;
+        showScreen(elements.loadingScreen);
+
+        const systemPrompt = `You are a professional quiz master specialized in cricket trivia. Your task is to generate exactly ${QUESTIONS_PER_ROUND} multiple-choice questions about cricket, tailored to the ${difficulty} difficulty level. Ensure the correct answer is always clearly one of the four options. You must only output a JSON array conforming to the provided schema.`;
+        const userQuery = `Generate ${QUESTIONS_PER_ROUND} high-quality ${difficulty} level cricket trivia questions.`;
+
+        const payload = {
+            contents: [{ parts: [{ text: userQuery }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+                responseMimeType: "application/json",
+                responseSchema: responseSchema
+            }
+        };
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const result = await response.json();
+
+            // Extract the JSON text from the response structure
+            const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+            if (!jsonText) {
+                throw new Error("API response format error: JSON content missing.");
+            }
+
+            const questions = JSON.parse(jsonText);
+
+            if (!Array.isArray(questions) || questions.length !== QUESTIONS_PER_ROUND) {
+                throw new Error(`API generated ${questions.length} questions, expected ${QUESTIONS_PER_ROUND}.`);
+            }
+
+            return questions;
+
+        } catch (error) {
+            console.error(`Error fetching ${difficulty} questions (Attempt ${retryCount + 1}):`, error);
+
+            if (retryCount < MAX_RETRIES) {
+                const delay = Math.pow(2, retryCount) * 1000 + Math.random() * 1000;
+                await new Promise(resolve => setTimeout(resolve, delay));
+                return fetchQuestions(difficulty, retryCount + 1);
+            } else {
+                showModal("API Error", `Failed to load quiz questions after ${MAX_RETRIES} attempts. Please check the console for details and try again.`);
+                return null;
+            }
+        }
+    }
+
+    // --- GAME FLOW FUNCTIONS ---
+
+    /**
+     * Initializes the player setup and moves to difficulty selection.
+     */
+    function startSetup() {
+        const p1 = elements.player1NameInput.value.trim() || "The Batsman";
+        const p2 = elements.player2NameInput.value.trim() || "The Bowler";
+
+        gameState.playerNames = [p1, p2];
+
+        // Set names on the scoreboard (even if not visible yet)
+        document.getElementById('player-name-0').textContent = gameState.playerNames[0];
+        document.getElementById('player-name-1').textContent = gameState.playerNames[1];
+
+        // Move to the difficulty screen
+        showScreen(elements.difficultyScreen);
+    }
+
+    /**
+     * Starts the round sequence from the selected difficulty.
+     * @param {string} startDifficulty The difficulty to begin with ('Easy', 'Medium', or 'Hard').
+     */
+    async function startRound(startDifficulty) {
+        // Determine the starting index
+        gameState.currentRoundIndex = ROUNDS.indexOf(startDifficulty);
+
+        if (gameState.currentRoundIndex === -1) {
+            console.error("Invalid starting difficulty.");
+            return;
+        }
+
+        // Generate all questions sequentially
+        showScreen(elements.loadingScreen);
+        const questionsToGenerate = ROUNDS.slice(gameState.currentRoundIndex);
+
+        for (const difficulty of questionsToGenerate) {
+            const newQuestions = await fetchQuestions(difficulty);
+            if (!newQuestions) {
+                // Error handled in fetchQuestions, stopping game flow
+                return;
+            }
+            gameState.allRoundsQuestions[difficulty] = newQuestions;
+        }
+
+        // After all chosen rounds are generated, start the first one
+        gameState.gameStarted = true;
+        gameState.currentPlayerIndex = Math.floor(Math.random() * 2); // Random starter
+        gameState.currentQuestionIndex = 0;
+        
+        // Load the questions for the current round
+        const currentRoundName = ROUNDS[gameState.currentRoundIndex];
+        gameState.questions = gameState.allRoundsQuestions[currentRoundName];
+
+        showScreen(elements.quizScreen);
+        renderGame();
+    }
+
+    /**
+     * Renders the current question and updates the scoreboard.
+     */
+    function renderGame() {
+        const qIndex = gameState.currentQuestionIndex;
+        const currentQuestion = gameState.questions[qIndex];
+        const currentRoundName = ROUNDS[gameState.currentRoundIndex];
+
+        // 1. Update Scoreboard and Turn Indicator
+        document.getElementById('player-score-0').textContent = gameState.scores[0];
+        document.getElementById('player-score-1').textContent = gameState.scores[1];
+
+        const p0Card = document.getElementById('player-card-0');
+        const p1Card = document.getElementById('player-card-1');
+
+        // Highlight active player
+        if (gameState.currentPlayerIndex === 0) {
+            p0Card.classList.add('active-player', 'border-yellow-500');
+            p1Card.classList.remove('active-player', 'border-yellow-500');
+        } else {
+            p1Card.classList.add('active-player', 'border-yellow-500');
+            p0Card.classList.remove('active-player', 'border-yellow-500');
+        }
+
+        elements.roundIndicator.textContent = `Round ${gameState.currentRoundIndex + 1}/${ROUNDS.length}: ${currentRoundName} Trivia`;
+        elements.turnIndicator.innerHTML = `🎯 It's <span class="text-green-800">${gameState.playerNames[gameState.currentPlayerIndex]}</span>'s turn to bat!`;
+
+        // 2. Update Question Text
+        elements.questionNumber.textContent = `Question ${qIndex + 1}/${QUESTIONS_PER_ROUND}`;
+        elements.questionText.textContent = currentQuestion.q;
+        elements.nextButton.classList.add('hidden');
+        elements.nextButton.disabled = true;
+
+        // 3. Render Options
+        elements.optionsContainer.innerHTML = '';
+        const shuffledOptions = [...currentQuestion.a];
+        shuffleArray(shuffledOptions); // Shuffle the options
+
+        shuffledOptions.forEach(option => {
+            const button = document.createElement('button');
+            button.className = 'option-btn w-full text-left bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-3 px-4 rounded-lg border-2 border-gray-300 shadow-sm focus:outline-none';
+            button.textContent = option;
+            button.onclick = () => handleAnswer(button, option, currentQuestion.c);
+            elements.optionsContainer.appendChild(button);
+        });
+    }
+
+    /**
+     * Handles the user selecting an answer.
+     * @param {HTMLElement} selectedButton The button element clicked.
+     * @param {string} selectedAnswer The text of the selected option.
+     * @param {string} correctAnswer The correct answer text.
+     */
+    function handleAnswer(selectedButton, selectedAnswer, correctAnswer) {
+        // Disable all buttons to prevent further clicks
+        Array.from(elements.optionsContainer.children).forEach(btn => btn.disabled = true);
+
+        const isCorrect = selectedAnswer === correctAnswer;
+
+        // Visual feedback on the selected button
+        if (isCorrect) {
+            selectedButton.classList.add('correct');
+            gameState.scores[gameState.currentPlayerIndex]++;
+            elements.turnIndicator.textContent = "🎉 SIX! Correct Answer!";
+        } else {
+            selectedButton.classList.add('incorrect');
+            elements.turnIndicator.textContent = "❌ OUT! Incorrect Answer!";
+            // Find and highlight the correct answer
+            Array.from(elements.optionsContainer.children).forEach(btn => {
+                if (btn.textContent === correctAnswer) {
+                    btn.classList.add('correct');
+                }
+            });
+        }
+
+        // Update score display immediately
+        document.getElementById(`player-score-${gameState.currentPlayerIndex}`).textContent = gameState.scores[gameState.currentPlayerIndex];
+
+        // Show the Next button
+        elements.nextButton.classList.remove('hidden');
+        elements.nextButton.disabled = false;
+    }
+
+    /**
+     * Moves to the next question, switches player, or moves to the next round/ends the game.
+     */
+    function loadNextQuestion() {
+        // 1. Switch turn
+        switchPlayer();
+
+        // 2. Advance question index
+        gameState.currentQuestionIndex++;
+
+        // 3. Check for end of round
+        if (gameState.currentQuestionIndex >= QUESTIONS_PER_ROUND) {
+            endRound();
+        } else {
+            // 4. Render the next question in the current round
+            renderGame();
+        }
+    }
+
+    /**
+     * Switches the current player and updates the turn indicator.
+     */
+    function switchPlayer() {
+        // Toggle between 0 and 1
+        gameState.currentPlayerIndex = 1 - gameState.currentPlayerIndex;
+    }
+
+    /**
+     * Handles the end of a round, advancing to the next or finishing the game.
+     */
+    function endRound() {
+        // Reset question index for the next round
+        gameState.currentQuestionIndex = 0;
+        gameState.currentRoundIndex++;
+
+        if (gameState.currentRoundIndex >= ROUNDS.length) {
+            // All rounds complete
+            endGame();
+        } else {
+            // Load next round's questions
+            const nextRoundName = ROUNDS[gameState.currentRoundIndex];
+            gameState.questions = gameState.allRoundsQuestions[nextRoundName];
+
+            // Re-render the game screen for the new round
+            // We switch the player again so the other player starts the new round
+            switchPlayer();
+            renderGame();
+        }
+    }
+
+    /**
+     * Displays the final results modal.
+     */
+    function endGame() {
+        elements.quizScreen.classList.add('hidden');
+        showModal(); // Use the dedicated modal function
+
+        const score1 = gameState.scores[0];
+        const score2 = gameState.scores[1];
+        const name1 = gameState.playerNames[0];
+        const name2 = gameState.playerNames[1];
+
+        let title = "TIE! The Match is Drawn! 🤝";
+        let message = `Amazing effort! Both ${name1} and ${name2} tied after three intense rounds!`;
+
+        if (score1 > score2) {
+            title = `CHAMPION: ${name1}! 🏆`;
+            message = `By scoring ${score1} runs to ${score2}, ${name1} wins the Cricket Quiz Challenge!`;
+        } else if (score2 > score1) {
+            title = `CHAMPION: ${name2}! 🏆`;
+            message = `By scoring ${score2} runs to ${score1}, ${name2} wins the Cricket Quiz Challenge!`;
+        }
+
+        elements.modalTitle.textContent = title;
+        elements.modalMessage.textContent = message;
+
+        elements.finalScores.innerHTML = `
+            <p class="text-xl font-bold text-gray-700">Final Scorecard (Total ${ROUNDS.length * QUESTIONS_PER_ROUND} Questions):</p>
+            <p class="text-lg"><span class="font-semibold text-green-700">${name1}:</span> ${score1} runs</p>
+            <p class="text-lg"><span class="font-semibold text-green-700">${name2}:</span> ${score2} runs</p>
+        `;
+    }
+
+    /**
+     * Displays a custom modal box.
+     * @param {string} title Optional title for the modal.
+     * @param {string} message Optional message for the modal.
+     */
+    function showModal(title = null, message = null) {
+        if (title) elements.modalTitle.textContent = title;
+        if (message) elements.modalMessage.textContent = message;
+        elements.resultsModal.classList.remove('hidden');
+    }
+
+    /**
+     * Hides the results modal.
+     */
+    function hideModal() {
+        elements.resultsModal.classList.add('hidden');
+    }
+
+    // Initialize: Start on the setup screen
+    window.onload = () => {
+        showScreen(elements.setupScreen);
+    };
+
+</script>
+
+</body>
+</html>
